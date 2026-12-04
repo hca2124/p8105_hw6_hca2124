@@ -7,6 +7,8 @@ output: github_document
 
 ```{r}
 library(tidyverse)
+library(p8105.datasets)
+data("weather_df")
 ```
 
 #Question 1
@@ -74,6 +76,38 @@ cities_df |>
 ```
 In this plot, a majority of the cities have an OR below 1. Meaning adjusting for age and race, homicides for male victims have lower odds of being solved compared to homicides for female victims. The city with the smallest OR is New York, NY with an odds ratio of 0.26 (95% CI:0.14, 0.50). Accounting for age and race, the odds of homicide being solved in New York for male victims is 0.26 times the odds of homicide being solved in New York for female victims, with 95% confidence that the true odds ratio lies between 0.14 and 0.50.The city with the largest OR is Albuquerque, NM with an odds ratio of 1.77 (95% CI:0.83, 3.76). Accounting for age and race, the odds of homicide being solved in Albuquerque for male victims is 1.77 times the odds of homicide being solved in Albuquerque for female victims, with 95% confidence that the true odds ratio lies between 0.83 and 3.76.
 
+#Question 2
+```{r}
+central_park_df =
+  weather_df |>
+  filter(name == "CentralPark_NY")
 
+bootstrap_df =
+  central_park_df |>
+  modelr::bootstrap(n = 5000) |>
+  mutate(
+    models = map(strap, \(df) lm(tmax ~ tmin + prcp, data = df)),
+    glance_results = map(models, broom::glance),
+    tidy_results = map(models, broom::tidy)) |>
+  select(.id, glance_results, tidy_results)
+```
+
+## R Squared
+```{r}
+r_squared_df =
+  bootstrap_df |>
+  select(.id, glance_results) |>
+  unnest(glance_results) |>
+  select(.id, estimate = r.squared)
+
+r_squared_df |>
+  ggplot(aes(x =estimate)) +
+  geom_density() +
+  labs(
+    title = "Bootstrap R Squared Distribution",
+    x = "R Squared")
+```
+
+The most r squared estimates fall around 0.91.
 
 
