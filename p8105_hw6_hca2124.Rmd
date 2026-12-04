@@ -43,3 +43,37 @@ baltimore_df |>
 OR = 0.426, 95%CI: (0.325, 0.558). Accounting for age and race, the odds of homicide being solved in Baltimore for male victims is 0.426 times the odds of homicide being solved in Baltimore for female victims. We are 95% confident that the true odds ratio lies between 0.325 and 0.558.
 
 ##Each City
+```{r}
+cities_df =
+  homicide_df |>
+  nest(data = -city_state) |>
+  mutate(
+    models = map(data, \(df) glm(resolved ~ victim_age + victim_race + victim_sex, data = df, family = binomial())),
+    results = map(models, broom::tidy)) |>
+  unnest(results) |>
+  filter(term == "victim_sexMale") |>
+  mutate(
+    OR = exp(estimate),
+    conf.low = exp(estimate - 1.96 * std.error),
+    conf.high = exp(estimate + 1.96* std.error)) |>
+  select(city_state, OR, conf.low, conf.high) |>
+  arrange(OR)
+```
+
+```{r}
+cities_df |>
+  mutate(city_state = fct_reorder(city_state, OR)) |>
+  ggplot(aes(x = city_state, y = OR)) +
+  geom_point() +
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high)) +
+  labs(
+    title = "Solved Homicide Adjusted OR for males vs females, in US Cities",
+    x = "City",
+    y = "OR (95% CI)") +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+```
+In this plot, a majority of the cities have an OR below 1. Meaning adjusting for age and race, homicides for male victims have lower odds of being solved compared to homicides for female victims. The city with the smallest OR is New York, NY with an odds ratio of 0.26 (95% CI:0.14, 0.50). Accounting for age and race, the odds of homicide being solved in New York for male victims is 0.26 times the odds of homicide being solved in New York for female victims, with 95% confidence that the true odds ratio lies between 0.14 and 0.50.The city with the largest OR is Albuquerque, NM with an odds ratio of 1.77 (95% CI:0.83, 3.76). Accounting for age and race, the odds of homicide being solved in Albuquerque for male victims is 1.77 times the odds of homicide being solved in Albuquerque for female victims, with 95% confidence that the true odds ratio lies between 0.83 and 3.76.
+
+
+
+
