@@ -1,0 +1,45 @@
+---
+title: "p8105_hw6_hca2124"
+author: "Helene Apollon"
+date: "2026-12-03"
+output: github_document
+---
+
+```{r}
+library(tidyverse)
+```
+
+#Question 1
+```{r}
+homicide_df =
+  read_csv("Data/homicide-data.csv", na = c("", "NA", "Unknown")) |>
+  select(-victim_last, -victim_first) |>
+  mutate(
+    city_state = str_c(city, ", ", state),
+    resolved = as.numeric(disposition == "Closed by arrest"),
+    victim_age = as.numeric(victim_age)) |>
+      filter(
+        !(city_state %in% c("Dallas, TX", "Phoenix, AZ", "Kansas City, MO", "Tulsa, AL")),
+        victim_race %in% c("White", "Black"),
+        victim_sex %in% c("Male", "Female"))
+```
+
+##Baltimore, MD
+```{r}
+baltimore_df =
+  homicide_df |>
+  filter(city_state == "Baltimore, MD") |>
+  glm(resolved ~ victim_age + victim_sex + victim_race, data = _, family = binomial())
+
+baltimore_df |>
+  broom::tidy() |>
+  mutate(
+    OR = exp(estimate),
+    conf.low = exp(estimate - 1.96 * std.error),
+    conf.high = exp(estimate + 1.96 * std.error)) |>
+  filter(term == "victim_sexMale") |>
+  select(term, OR, conf.low, conf.high)
+```
+OR = 0.426, 95%CI: (0.325, 0.558). Accounting for age and race, the odds of homicide being solved in Baltimore for male victims is 0.426 times the odds of homicide being solved in Baltimore for female victims. We are 95% confident that the true odds ratio lies between 0.325 and 0.558.
+
+##Each City
