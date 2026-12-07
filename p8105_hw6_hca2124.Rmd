@@ -9,9 +9,10 @@ output: github_document
 library(tidyverse)
 library(p8105.datasets)
 data("weather_df")
+library(modelr)
 ```
 
-#Question 1
+# Question 1
 ```{r}
 homicide_df =
   read_csv("Data/homicide-data.csv", na = c("", "NA", "Unknown")) |>
@@ -44,7 +45,7 @@ baltimore_df |>
 ```
 OR = 0.426, 95%CI: (0.325, 0.558). Accounting for age and race, the odds of homicide being solved in Baltimore for male victims is 0.426 times the odds of homicide being solved in Baltimore for female victims. We are 95% confident that the true odds ratio lies between 0.325 and 0.558.
 
-##Each City
+## Each City
 ```{r}
 cities_df =
   homicide_df |>
@@ -76,7 +77,7 @@ cities_df |>
 ```
 In this plot, a majority of the cities have an OR below 1. Meaning adjusting for age and race, homicides for male victims have lower odds of being solved compared to homicides for female victims. The city with the smallest OR is New York, NY with an odds ratio of 0.26 (95% CI:0.14, 0.50). Accounting for age and race, the odds of homicide being solved in New York for male victims is 0.26 times the odds of homicide being solved in New York for female victims, with 95% confidence that the true odds ratio lies between 0.14 and 0.50.The city with the largest OR is Albuquerque, NM with an odds ratio of 1.77 (95% CI:0.83, 3.76). Accounting for age and race, the odds of homicide being solved in Albuquerque for male victims is 1.77 times the odds of homicide being solved in Albuquerque for female victims, with 95% confidence that the true odds ratio lies between 0.83 and 3.76.
 
-#Question 2
+# Question 2
 ```{r}
 central_park_df =
   weather_df |>
@@ -139,5 +140,84 @@ beta_df |>
 ```
 The distribution of Beta 1/ Beta is slightly right skewed with a majority of the values negative. The graph peaks at around -500. This means that most of our Beta1/ Beta2 estimates fall around -500.
 
+# Question 3
 
+```{r}
+birthweight_df =
+  read_csv("Data/birthweight.csv") |>
+  mutate(
+    babysex = factor(babysex, levels = c(1,2), labels = c("Male", "Female")),
+    frace = factor(frace, levels = c(1,2,3,4,8,9), labels = c("White", "Black", "Asian", "Puero Rican", "Other", "Unknown")),
+    mrace = factor(mrace, levels = c(1,2,3,4,8), labels = c("White", "Black", "Asian", "Puerto Rican", "Other")),
+    malform = factor(malform, levels = c(0,1), labels = c("Absent", "Present"))
+  )
+```
 
+```{r}
+model_df =
+  birthweight_df |>
+  lm(bwt ~ mrace + fincome + smoken, data = _)
+```
+The proposed model is based on the hypothesis that birthweight is a function of mother's race, family monthly income, and average number of cigarettes smoked per day during pregnancy.
+
+## Residual Plot
+```{r}
+birthweight_df |>
+  add_predictions(model_df) |>
+  add_residuals(model_df) |>
+  ggplot(aes(x = pred, y = resid)) +
+  geom_point(alpha = .5) +
+  labs(
+    title = "Residual plot against fitted values for model",
+    x = "Fitted birthweight",
+    y = "Model residuals"
+  )
+```
+The residual values are wide and mainly centered around 0 with no clear trend. 
+
+## Comparison
+
+```{r}
+main_effects_df =
+  crossv_mc(birthweight_df, 100) |>
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble)
+  )
+```
+
+```{r}
+main_effects_df =
+  main_effects_df |>
+  mutate(
+    proposed_model = map(train, \(df) lm(bwt ~ mrace + fincome + smoken, data = df)),
+    main_model = map(train, \(df) lm(bwt ~ blength + gaweeks, data = df)),
+    interaction_model = map(train, \(df) lm(bwt ~ bhead + blength *babysex, data =df))) |>
+  mutate(
+    rmse_proposed = map2_dbl(proposed_model, test, \(mod, df) rmse(model = mod, data =df)),
+    rmse_main = map2_dbl(main_model, test, \(mod, df) rmse (model = mod, data = df)),
+    rmse_interaction = map2_dbl(interaction_model, test, \(mod, df) rmse(model = mod, data = df))
+  )
+```
+
+```{r}
+cross_validation =
+  main_effects_df |>
+  select(starts_with("rmse")) |>
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "rmse",
+    names_prefix = "rmse_") |>
+  mutate(model = fct_inorder(model))
+
+cross_validation |>
+  ggplot(aes(x = model, y = rmse)) +
+  geom_violin() +
+  labs(
+    title = "Cross- validated prediction error",
+    x = "Model",
+    y = "RMSE"
+  )
+```
+My proposed model has the highest prediction error with rmse values around 450 to 520 grams. The main effect model of birthweight being a function of length at birth and gestational age has lower error with rmse values around 300 to 375 grams. The interaction model has the lowest prediciton error with rmse values around 200 to 325 grams.The interaction term is the better option for prediction.
